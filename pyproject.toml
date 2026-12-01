@@ -1,6 +1,6 @@
 [project]
 name = "microdata-tools"
-version = "2.2.6"
+version = "2.2.7"
 description = "Tools for the microdata.no platform"
 authors = [{ name = "microdata-developers" }]
 license = { text = "MIT" }
