@@ -10,9 +10,8 @@ updates:
     exclude-paths:
       - "docs/**"
     schedule:
-      interval: "monthly"
-      day: "monday"
-      time: "06:00"
+      interval: "cron"
+      cronjob: "0 6 * * MON#1"
       timezone: "Europe/Oslo"
     groups:
       pyarrow:
@@ -30,9 +29,8 @@ updates:
   - package-ecosystem: "uv"
     directory: "/docs"
     schedule:
-      interval: "monthly"
-      day: "monday"
-      time: "06:00"
+      interval: "cron"
+      cronjob: "0 6 * * MON#1"
       timezone: "Europe/Oslo"
     groups:
       docs:
@@ -44,9 +42,8 @@ updates:
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
-      interval: 'monthly'
-      day: 'monday'
-      time: '06:00'
+      interval: 'cron'
+      cronjob: '0 6 * * MON#1'
       timezone: 'Europe/Oslo'
     cooldown:
       default-days: 7
