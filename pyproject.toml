@@ -1,11 +1,11 @@
 [project]
 name = "microdata-tools"
-version = "2.2.7"
+version = "2.3.0"
 description = "Tools for the microdata.no platform"
 authors = [{ name = "microdata-developers" }]
 license = { text = "MIT" }
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "cryptography>=50.0.1",
     "numpy>=2.2.0",
