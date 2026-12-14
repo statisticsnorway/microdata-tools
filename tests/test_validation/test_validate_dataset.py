@@ -134,6 +134,7 @@ def test_validate_valid_dataset_delete_generated_dir():
                 "tests",
                 "docs",
                 "microdata_tools",
+                "dist",
             ]
 
 
