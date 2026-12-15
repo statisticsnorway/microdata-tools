@@ -58,6 +58,7 @@ class UnitType(str, Enum):
     BEDRIFT = "BEDRIFT"
     BRUKSENHET = "BRUKSENHET"
     NPR_PROSEDYRE = "NPR_PROSEDYRE"
+    UTD_HENDELSE = "UTD_HENDELSE"
 
 
 class UnitIdType(str, Enum):
@@ -79,6 +80,7 @@ class UnitIdType(str, Enum):
     FENGSLINGER_TILGANG_ID = "FENGSLINGER_TILGANG_ID"
     BRUKSENHETSNUMMER = "BRUKSENHETSNUMMER"
     NPR_PROSEDYRE_ID = "NPR_PROSEDYRE_ID"
+    UTD_HENDELSE_ID = "UTD_HENDELSE_ID"
 
 
 class LocalizedString(BaseModel):
