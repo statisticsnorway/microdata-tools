@@ -1,0 +1,61 @@
+{
+  "shortName": "UTD_HENDELSE_ID1",
+  "name": [
+    {
+      "languageCode": "no",
+      "value": "Utdanningshendelse"
+    },
+    {
+      "languageCode": "en",
+      "value": "Educational event"
+    }
+  ],
+  "description": [
+    {
+      "languageCode": "no",
+      "value": "Identifikator for utdanningshendelser i microdata"
+    },
+    {
+      "languageCode": "en",
+      "value": "Identifier for educational events in microdata"
+    }
+  ],
+  "dataType": "STRING",
+  "unitType": {
+    "requiresPseudonymization": true,
+    "shortName": "UTD_HENDELSE",
+    "name": [
+      {
+        "languageCode": "no",
+        "value": "Utdanningshendelse"
+      },
+      {
+        "languageCode": "en",
+        "value": "Educational event"
+      }
+    ],
+    "description": [
+      {
+        "languageCode": "no",
+        "value": "Utdanningshendelse er en observasjon knyttet til utdanning. En person kan ha flere utdanningshendelser innenfor en periode"
+      },
+      {
+        "languageCode": "en",
+        "value": "An educational event is an observation related to education. A person may have multiple educational events within the same period of time"
+      }
+    ]
+  },
+  "format": "RandomUInt48",
+  "valueDomain": {
+    "description": [
+      {
+        "languageCode": "no",
+        "value": "Pseudonymisert utdanningshendelse"
+      },
+      {
+        "languageCode": "en",
+        "value": "Pseudonymized educational event"
+      }
+    ]
+  }
+}
