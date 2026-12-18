@@ -42,6 +42,17 @@ def resolve_input_data_path(input_dir: Path, dataset_name: str) -> Path:
         )
 
 
+def validate_dataset_json(
+    input_dir: Path, dataset_name: str
+) -> None:
+    dataset_dir = input_dir / dataset_name
+    if not os.path.exists(dataset_dir / f"{dataset_name}.json"):
+        raise ValidationError(
+            f"Could not find {dataset_name}.json in working directory",
+            errors=[f"Could not find {dataset_name}.json in working directory"],
+        )
+
+
 def validate_dataset_dir(
     input_dir: Path, dataset_name: str
 ) -> None:
@@ -58,22 +69,18 @@ def validate_dataset_dir(
             f"Could not find {dataset_name} in working directory.",
             errors=[
                 f"Could not find {dataset_name} in working directory."
-            ]
+            ],
         )
     if csv_path.exists() and parquet_path.exists():
-            raise ValidationError(
+        raise ValidationError(
+            f"Working directory contains both csv and parquet files of "
+            f"{dataset_name}.",
+            errors=[
                 f"Working directory contains both csv and parquet files of "
                 f"{dataset_name}.",
-                errors=[
-                    f"Working directory contains both csv and parquet files of "
-                    f"{dataset_name}.",
-                ],
-            )
-    if not os.path.exists(dataset_dir / f"{dataset_name}.json"):
-        raise ValidationError(
-            f"Could not find {dataset_name}.json in working directory",
-            errors=["Could not find {dataset_name}.json in working directory"],
+            ],
         )
+    validate_dataset_json(input_dir, dataset_name)
 
 
 def resolve_working_directory(
