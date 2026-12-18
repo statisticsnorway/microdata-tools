@@ -25,8 +25,25 @@ def write_json(filepath: Path, content: dict) -> None:
         json.dump(content, json_file, indent=4, ensure_ascii=False)
 
 
+def resolve_input_data_path(input_dir: Path, dataset_name: str) -> Path:
+    dataset_dir = input_dir / dataset_name
+    csv_path = dataset_dir / f"{dataset_name}.csv"
+    parquet_path = dataset_dir / f"{dataset_name}.parquet"
+    if os.path.exists(csv_path):
+        return csv_path
+    elif os.path.exists(parquet_path):
+        return parquet_path
+    else:
+        raise ValidationError(
+            f"Could not find {dataset_name} in working directory.",
+            errors=[
+                f"Could not find {dataset_name} in working directory."
+            ]
+        )
+
+
 def validate_dataset_dir(
-    input_dir: Path, dataset_name: str, require_csv: bool = True
+    input_dir: Path, dataset_name: str
 ) -> None:
     dataset_dir = input_dir / dataset_name
     if not dataset_dir.exists():
@@ -34,12 +51,22 @@ def validate_dataset_dir(
             f"Dataset directory {dataset_dir} not found",
             errors=[f"Dataset directory {dataset_dir} not found"],
         )
-    if require_csv:
-        if not os.path.exists(dataset_dir / f"{dataset_name}.csv"):
+    csv_path = dataset_dir / f"{dataset_name}.csv"
+    parquet_path = dataset_dir / f"{dataset_name}.parquet"
+    if not csv_path.exists() and not parquet_path.exists():
+        raise ValidationError(
+            f"Could not find {dataset_name} in working directory.",
+            errors=[
+                f"Could not find {dataset_name} in working directory."
+            ]
+        )
+    if csv_path.exists() and parquet_path.exists():
             raise ValidationError(
-                f"Could not find {dataset_name}.csv in working directory",
+                f"Working directory contains both csv and parquet files of "
+                f"{dataset_name}.",
                 errors=[
-                    "Could not find {dataset_name}.csv in working directory"
+                    f"Working directory contains both csv and parquet files of "
+                    f"{dataset_name}.",
                 ],
             )
     if not os.path.exists(dataset_dir / f"{dataset_name}.json"):
