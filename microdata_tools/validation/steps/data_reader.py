@@ -16,6 +16,7 @@ from pyarrow import ArrowInvalid, compute, csv, parquet
 from microdata_tools.validation.exceptions import ValidationError
 
 logger = logging.getLogger()
+PARQUET_BATCH_SIZE = 65_536
 
 
 def _microdata_data_type_to_pyarrow(
@@ -168,6 +169,32 @@ def _csv_stream_to_sqlite_and_parquet(
             _warn_deprecated_stop_dates()
 
 
+def _parquet_stream_to_sqlite_and_parquet(
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+    reader: pyarrow.parquet.ParquetFile,
+    writer: pyarrow.parquet.ParquetWriter,
+    conn: sqlite3.Connection,
+) -> None:
+    with conn.cursor() as cursor:
+        found_deprecated_stop_dates = False
+        for batch in reader.iter_batches(batch_size=PARQUET_BATCH_SIZE):
+            batch_has_deprecated_stop_dates = _process_batch(
+                pyarrow.Table.from_batches([batch]),
+                identifier_data_type,
+                measure_data_type,
+                temporality_type,
+                writer,
+                cursor,
+                conn,
+            )
+            if batch_has_deprecated_stop_dates:
+                found_deprecated_stop_dates = True
+        if found_deprecated_stop_dates:
+            _warn_deprecated_stop_dates()
+
+
 def _build_output_schema(
     identifier_data_type: str,
     measure_data_type: str,
@@ -216,6 +243,45 @@ def _csv_to_sqlite_and_parquet(
             )
             with parquet.ParquetWriter(output_parquet_path, schema) as writer:
                 _csv_stream_to_sqlite_and_parquet(
+                    identifier_data_type,
+                    measure_data_type,
+                    temporality_type,
+                    reader,
+                    writer,
+                    conn,
+                )
+                logger.debug("Done streaming, writing parquet metadata")
+        logger.debug("Creating sqlite index ...")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS index_unit_id ON dataset(unit_id)"
+        )
+        conn.commit()
+        return pyarrow.dataset.dataset(output_parquet_path)
+    except ArrowInvalid as e:
+        raise ValidationError(
+            "Error when reading dataset", errors=[str(e)]
+        ) from e
+
+
+def _parquet_to_sqlite_and_parquet(
+    input_parquet_path: Path,
+    output_parquet_path: Path,
+    conn: sqlite3.Connection,
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+) -> pyarrow.dataset.FileSystemDataset:
+    """
+    Streams a parquet file to a sanitized output parquet file and a
+    sqlite database, and returns the output as a pyarrow dataset.
+    """
+    try:
+        with parquet.ParquetFile(input_parquet_path) as reader:
+            schema = _build_output_schema(
+                identifier_data_type, measure_data_type, temporality_type
+            )
+            with parquet.ParquetWriter(output_parquet_path, schema) as writer:
+                _parquet_stream_to_sqlite_and_parquet(
                     identifier_data_type,
                     measure_data_type,
                     temporality_type,
