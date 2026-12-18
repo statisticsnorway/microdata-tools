@@ -69,7 +69,9 @@ def validate_dataset(
         ) = local_storage.resolve_working_directory(working_directory)
         input_dataset_directory = Path(input_directory) / dataset_name
         input_metadata_path = input_dataset_directory / f"{dataset_name}.json"
-        input_data_path = input_dataset_directory / f"{dataset_name}.csv"
+        input_data_path = local_storage.resolve_input_data_path(
+            Path(input_directory), dataset_name
+        )
         # Read and validate metadata
         metadata_dict = metadata_reader.run_reader(
             dataset_name, input_metadata_path
@@ -89,8 +91,12 @@ def validate_dataset(
         # Read data
         parquet_path = working_directory_path / f"{dataset_name}.parquet"
         sqlite_path = working_directory_path / f"{dataset_name}.sqlite3.db"
+        if input_data_path.suffix == ".parquet":
+            reader = data_reader.read_and_sanitize_parquet_write_sqlite_and_parquet
+        else:
+            reader = data_reader.read_and_sanitize_csv_write_sqlite_and_parquet
         filesystem_dataset = (
-            data_reader.read_and_sanitize_csv_write_sqlite_and_parquet(
+            reader(
                 input_data_path,
                 parquet_path,
                 sqlite_path,
@@ -154,8 +160,8 @@ def validate_metadata(
 
     try:
         _validate_dataset_name(dataset_name)
-        local_storage.validate_dataset_dir(
-            Path(input_directory), dataset_name, require_csv=False
+        local_storage.validate_dataset_json(
+            Path(input_directory), dataset_name
         )
         (
             working_directory_path,
