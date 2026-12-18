@@ -137,6 +137,28 @@ def _csv_stream_to_sqlite_and_parquet(
             )
 
 
+def _build_output_schema(
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+) -> pyarrow.Schema:
+    schema_list = [
+        (
+            "unit_id",
+            _microdata_data_type_to_pyarrow(identifier_data_type),
+        ),
+        (
+            "value",
+            _microdata_data_type_to_disk_pyarrow(measure_data_type),
+        ),
+        ("start_epoch_days", pyarrow.int16()),
+        ("stop_epoch_days", pyarrow.int16()),
+    ]
+    if temporality_type in ["STATUS", "ACCUMULATED"]:
+        schema_list.append(("start_year", pyarrow.string()))
+    return pyarrow.schema(schema_list)
+
+
 def _csv_to_sqlite_and_parquet(
     input_csv_path: Path,
     output_parquet_path: Path,
@@ -158,21 +180,9 @@ def _csv_to_sqlite_and_parquet(
                 identifier_data_type, measure_data_type
             ),
         ) as reader:
-            schema_list = [
-                (
-                    "unit_id",
-                    _microdata_data_type_to_pyarrow(identifier_data_type),
-                ),
-                (
-                    "value",
-                    _microdata_data_type_to_disk_pyarrow(measure_data_type),
-                ),
-                ("start_epoch_days", pyarrow.int16()),
-                ("stop_epoch_days", pyarrow.int16()),
-            ]
-            if temporality_type in ["STATUS", "ACCUMULATED"]:
-                schema_list.append(("start_year", pyarrow.string()))
-            schema = pyarrow.schema(schema_list)
+            schema = _build_output_schema(
+                identifier_data_type, measure_data_type, temporality_type
+            )
             with parquet.ParquetWriter(output_parquet_path, schema) as writer:
                 _csv_stream_to_sqlite_and_parquet(
                     identifier_data_type,
@@ -296,6 +306,33 @@ def read_and_sanitize_csv_write_sqlite_and_parquet(
         )
         logger.debug("Returning FileSystemDataset")
         return filesystem_dataset
+
+
+def read_and_sanitize_parquet_write_sqlite_and_parquet(
+    input_data_path: Path,
+    output_parquet_path: Path,
+    sqlite_path: Path,
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+) -> pyarrow.dataset.FileSystemDataset:
+    """
+    Streams a parquet file to a parquet file. Sanitizes values and
+    ensures the input parquet data follows the requirements for the
+    microdata data model.
+    """
+    with _open_sqlite_db(sqlite_path) as conn:
+            logger.debug("Streaming to sqlite and parquet ...")
+            filesystem_dataset = _parquet_to_sqlite_and_parquet(
+                input_data_path,
+                output_parquet_path,
+                conn,
+                identifier_data_type,
+                measure_data_type,
+                temporality_type,
+            )
+            logger.debug("Returning FileSystemDataset")
+            return filesystem_dataset
 
 
 def _min_max(
