@@ -64,7 +64,7 @@ def test_invalid_dataset_name():
 def test_validate_metadata_does_not_exist():
     data_errors = validate_metadata(NO_SUCH_METADATA, INPUT_DIR)
     assert len(data_errors) == 1
-    assert "not found" in data_errors[0]
+    assert "Could not find NO_SUCH_METADATA.json" in data_errors[0]
 
 
 def test_validate_metadata_empty_string():
