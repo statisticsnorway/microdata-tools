@@ -2,9 +2,10 @@
 import logging
 import os.path
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Generator
 
 import adbc_driver_sqlite.dbapi
 import pyarrow
@@ -247,18 +248,11 @@ def _generate_start_year(table: pyarrow.Table) -> pyarrow.Array:
     )
 
 
-def read_and_sanitize_csv_write_sqlite_and_parquet(
-    input_data_path: Path,
-    output_parquet_path: Path,
-    sqlite_path: Path,
-    identifier_data_type: str,
-    measure_data_type: str,
-    temporality_type: str,
-) -> pyarrow.dataset.FileSystemDataset:
+@contextmanager
+def _open_sqlite_db(sqlite_path: Path) -> Generator[sqlite3.Connection]:
     """
-    Streams a csv file to a parquet file. Sanitizes values and
-    ensures the input csv data follows the requirements for the
-    microdata data model.
+    Creates a fresh sqlite database with an empty dataset table
+    and yields a connection to it.
     """
     if os.path.exists(sqlite_path):
         os.remove(sqlite_path)
@@ -274,7 +268,23 @@ def read_and_sanitize_csv_write_sqlite_and_parquet(
                )"""
         )
         conn.commit()
-        # row_count = get_row_count(input_data_path, show_progress)
+        yield conn
+
+
+def read_and_sanitize_csv_write_sqlite_and_parquet(
+    input_data_path: Path,
+    output_parquet_path: Path,
+    sqlite_path: Path,
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+) -> pyarrow.dataset.FileSystemDataset:
+    """
+    Streams a csv file to a parquet file. Sanitizes values and
+    ensures the input csv data follows the requirements for the
+    microdata data model.
+    """
+    with _open_sqlite_db(sqlite_path) as conn:
         logger.debug("Streaming to sqlite and parquet ...")
         filesystem_dataset = _csv_to_sqlite_and_parquet(
             input_data_path,
