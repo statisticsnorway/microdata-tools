@@ -78,6 +78,65 @@ def _get_csv_convert_options(
     )
 
 
+def _process_batch(
+    table: pyarrow.Table,
+    identifier_data_type: str,
+    measure_data_type: str,
+    temporality_type: str,
+    writer: pyarrow.parquet.ParquetWriter,
+    cursor: sqlite3.Cursor,
+    conn: sqlite3.Connection,
+) -> bool:
+    """
+    Sanitizes a table with the columns unit_id, value, start and stop
+    and writes it to the parquet writer and the sqlite dataset table.
+    Returns True if deprecated stop dates were found in a FIXED dataset.
+    """
+    found_deprecated_stop_dates = False
+    unit_id = _sanitize_unit_id(table, identifier_data_type)
+    value = _sanitize_value(table, measure_data_type)
+    epoch_start = _cast_to_epoch_date(table, "start")
+    epoch_stop = _cast_to_epoch_date(table, "stop")
+    if temporality_type == "FIXED":
+        if epoch_stop.null_count < len(epoch_stop):
+            found_deprecated_stop_dates = True
+        epoch_stop = _empty_column(epoch_stop)
+    columns = [unit_id, value, epoch_start, epoch_stop]
+    column_names = [
+        "unit_id",
+        "value",
+        "start_epoch_days",
+        "stop_epoch_days",
+    ]
+    if temporality_type in ["STATUS", "ACCUMULATED"]:
+        columns.append(_generate_start_year(table))
+        column_names.append("start_year")
+    writer.write_table(pyarrow.Table.from_arrays(columns, column_names))
+
+    column_names2 = [
+        "unit_id",
+        "start_epoch_days",
+        "stop_epoch_days",
+    ]
+    columns2 = [unit_id, epoch_start, epoch_stop]
+    cursor.adbc_ingest(
+        "dataset",
+        pyarrow.Table.from_arrays(columns2, column_names2),
+        mode="append",
+    )
+    conn.commit()
+    return found_deprecated_stop_dates
+
+
+def _warn_deprecated_stop_dates() -> None:
+    logger.warning(
+        "DEPRECATED: found stop dates in the #4 column of a dataset "
+        "with temporalityType FIXED. These dates are ignored, and "
+        "support for them will be removed in a future version. Leave "
+        "both date columns empty for FIXED datasets."
+    )
+
+
 def _csv_stream_to_sqlite_and_parquet(
     identifier_data_type: str,
     measure_data_type: str,
@@ -94,47 +153,19 @@ def _csv_stream_to_sqlite_and_parquet(
             except StopIteration:
                 logger.debug("End of file reached for CSV file")
                 break
-            table = pyarrow.Table.from_batches([batch])
-            unit_id = _sanitize_unit_id(table, identifier_data_type)
-            value = _sanitize_value(table, measure_data_type)
-            epoch_start = _cast_to_epoch_date(table, "start")
-            epoch_stop = _cast_to_epoch_date(table, "stop")
-            if temporality_type == "FIXED":
-                if epoch_stop.null_count < len(epoch_stop):
-                    found_deprecated_stop_dates = True
-                epoch_stop = _empty_column(epoch_stop)
-            columns = [unit_id, value, epoch_start, epoch_stop]
-            column_names = [
-                "unit_id",
-                "value",
-                "start_epoch_days",
-                "stop_epoch_days",
-            ]
-            if temporality_type in ["STATUS", "ACCUMULATED"]:
-                columns.append(_generate_start_year(table))
-                column_names.append("start_year")
-            table = pyarrow.Table.from_arrays(columns, column_names)
-            writer.write_table(table)
-
-            column_names2 = [
-                "unit_id",
-                "start_epoch_days",
-                "stop_epoch_days",
-            ]
-            columns2 = [unit_id, epoch_start, epoch_stop]
-            cursor.adbc_ingest(
-                "dataset",
-                pyarrow.Table.from_arrays(columns2, column_names2),
-                mode="append",
+            batch_has_deprecated_stop_dates = _process_batch(
+                pyarrow.Table.from_batches([batch]),
+                identifier_data_type,
+                measure_data_type,
+                temporality_type,
+                writer,
+                cursor,
+                conn,
             )
-            conn.commit()
+            if batch_has_deprecated_stop_dates:
+                found_deprecated_stop_dates = True
         if found_deprecated_stop_dates:
-            logger.warning(
-                "DEPRECATED: found stop dates in the #4 column of a dataset "
-                "with temporalityType FIXED. These dates are ignored, and "
-                "support for them will be removed in a future version. Leave "
-                "both date columns empty for FIXED datasets."
-            )
+            _warn_deprecated_stop_dates()
 
 
 def _build_output_schema(
