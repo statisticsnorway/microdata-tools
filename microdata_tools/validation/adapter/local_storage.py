@@ -31,15 +31,8 @@ def resolve_input_data_path(input_dir: Path, dataset_name: str) -> Path:
     parquet_path = dataset_dir / f"{dataset_name}.parquet"
     if os.path.exists(csv_path):
         return csv_path
-    elif os.path.exists(parquet_path):
-        return parquet_path
     else:
-        raise ValidationError(
-            f"Could not find {dataset_name} in working directory.",
-            errors=[
-                f"Could not find {dataset_name} in working directory."
-            ]
-        )
+        return parquet_path
 
 
 def validate_dataset_json(
