@@ -79,6 +79,17 @@ def _get_csv_convert_options(
     )
 
 
+def _get_parquet_expected_schema(
+    identifier_data_type: str, measure_data_type: str
+) -> pyarrow.Schema:
+    return pyarrow.schema([
+        ("unit_id", _microdata_data_type_to_pyarrow(identifier_data_type)),
+        ("value", _microdata_data_type_to_pyarrow(measure_data_type)),
+        ("start", pyarrow.date32()),
+        ("stop", pyarrow.date32()),
+    ])
+
+
 def _process_batch(
     table: pyarrow.Table,
     identifier_data_type: str,
