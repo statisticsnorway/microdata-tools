@@ -31,6 +31,7 @@ UNIT_ID_TYPE_FOR_UNIT_TYPE = {
     UnitType.SOESKEN: UnitIdType.FNR,
     UnitType.BEDRIFT: UnitIdType.ORGNR,
     UnitType.BRUKSENHET: UnitIdType.BRUKSENHETSNUMMER,
+    UnitType.UTD_HENDELSE: UnitIdType.UTD_HENDELSE_ID,
 }
 
 
