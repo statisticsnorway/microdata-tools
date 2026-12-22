@@ -190,9 +190,29 @@ def _parquet_stream_to_sqlite_and_parquet(
 ) -> None:
     with conn.cursor() as cursor:
         found_deprecated_stop_dates = False
+        expected = _get_parquet_expected_schema(
+            identifier_data_type, measure_data_type
+        )
+        missing_columns = [
+            name
+            for name in expected.names
+            if name not in reader.schema_arrow.names
+        ]
+        if missing_columns:
+            message = (
+                "Parquet file is missing required column(s): "
+                f"{', '.join(missing_columns)}. Expected columns: "
+                f"{', '.join(expected.names)}"
+            )
+            raise ValidationError(message, errors=[message])
         for batch in reader.iter_batches(batch_size=PARQUET_BATCH_SIZE):
+            table = (
+                pyarrow.Table.from_batches([batch])
+                .select(expected.names)
+                .cast(expected)
+            )
             batch_has_deprecated_stop_dates = _process_batch(
-                pyarrow.Table.from_batches([batch]),
+                table,
                 identifier_data_type,
                 measure_data_type,
                 temporality_type,
