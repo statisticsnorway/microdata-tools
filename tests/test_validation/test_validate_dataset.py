@@ -60,18 +60,10 @@ def assert_valid_datasets_produce_expected_output(input_directory: str):
         assert actual_metadata == expected_metadata
 
 
-def test_validate_valid_dataset():
-    assert_valid_datasets_produce_expected_output(INPUT_DIR_CSV)
-
-
-def test_validate_valid_dataset_parq():
-    assert_valid_datasets_produce_expected_output(INPUT_DIR_PARQ)
-
-
-def test_validate_legacy_fixed_dataset(caplog):
+def assert_legacy_fixed_dataset_is_accepted_with_warning(caplog, input_dir):
     """
     Before the stop colum was deprecated for FIXED datasets, the date
-    was repeated on every row. Such datasetsare still valid:
+    was repeated on every row. Such datasets are still valid:
     the dates are ignored, and the producer is warned.
     """
     DATASET_NAME = "LEGACY_FIXED"
@@ -80,7 +72,7 @@ def test_validate_legacy_fixed_dataset(caplog):
             DATASET_NAME,
             working_directory=WORKING_DIR,
             keep_temporary_files=True,
-            input_directory=INPUT_DIR_CSV,
+            input_directory=input_dir,
         )
     assert not data_errors
     assert "DEPRECATED" in caplog.text
@@ -99,6 +91,22 @@ def test_validate_legacy_fixed_dataset(caplog):
     table = dataset.dataset(f"{WORKING_DIR}/{DATASET_NAME}.parquet").to_table()
     assert table.column("stop_epoch_days").null_count == table.num_rows
     assert table.column("start_epoch_days").null_count == table.num_rows
+
+
+def test_validate_valid_dataset():
+    assert_valid_datasets_produce_expected_output(INPUT_DIR_CSV)
+
+
+def test_validate_valid_dataset_parq():
+    assert_valid_datasets_produce_expected_output(INPUT_DIR_PARQ)
+
+
+def test_validate_legacy_fixed_dataset(caplog):
+    assert_legacy_fixed_dataset_is_accepted_with_warning(caplog, INPUT_DIR_CSV)
+
+
+def test_validate_legacy_fixed_dataset_parq(caplog):
+    assert_legacy_fixed_dataset_is_accepted_with_warning(caplog, INPUT_DIR_PARQ)
 
 
 def test_invalid_dataset_name():
