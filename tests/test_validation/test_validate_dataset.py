@@ -7,10 +7,12 @@ from pyarrow import dataset
 
 from microdata_tools import validate_dataset
 
-RESOURCE_DIR_CSV = "tests/resources/validation/validate_dataset"
-INPUT_DIR_CSV = f"{RESOURCE_DIR_CSV}/input_directory"
-WORKING_DIR_CSV = f"{RESOURCE_DIR_CSV}/working_directory"
-EXPECTED_DIR_CSV = f"{RESOURCE_DIR_CSV}/expected"
+RESOURCE_DIR = "tests/resources/validation/validate_dataset"
+INPUT_DIR_CSV = f"{RESOURCE_DIR}/input_directory"
+WORKING_DIR = f"{RESOURCE_DIR}/working_directory"
+EXPECTED_DIR = f"{RESOURCE_DIR}/expected"
+
+INPUT_DIR_PARQ = f"{RESOURCE_DIR}/input_directory_parquet"
 
 VALID_DATASET_NAMES = [
     "SYNT_BEFOLKNING_SIVSTAND",
@@ -25,13 +27,13 @@ NO_SUCH_DATASET_NAME = "NO_SUCH_DATASET"
 WRONG_DELIMITER_DATASET_NAME = "WRONG_DELIMITER_DATASET"
 
 
-def test_validate_valid_dataset():
+def assert_valid_datasets_produce_expected_output(input_directory: str):
     for dataset_name in VALID_DATASET_NAMES:
         data_errors = validate_dataset(
             dataset_name,
-            working_directory=WORKING_DIR_CSV,
+            working_directory=WORKING_DIR,
             keep_temporary_files=True,
-            input_directory=INPUT_DIR_CSV,
+            input_directory=input_directory,
         )
         actual_files = get_working_directory_files()
         expected_files = [
@@ -42,11 +44,11 @@ def test_validate_valid_dataset():
         for file in expected_files:
             assert file in actual_files
         with open(
-            f"{WORKING_DIR_CSV}/{dataset_name}.json", "r", encoding="utf-8"
+            f"{WORKING_DIR}/{dataset_name}.json", "r", encoding="utf-8"
         ) as f:
             actual_metadata = json.load(f)
         with open(
-            f"{EXPECTED_DIR_CSV}/{dataset_name}.json", "r", encoding="utf-8"
+            f"{EXPECTED_DIR}/{dataset_name}.json", "r", encoding="utf-8"
         ) as f:
             expected_metadata = json.load(f)
         if expected_metadata["temporalityType"] == "FIXED":
@@ -56,6 +58,14 @@ def test_validate_valid_dataset():
                 datetime.now().strftime("%Y-%m-%d")
             )
         assert actual_metadata == expected_metadata
+
+
+def test_validate_valid_dataset():
+    assert_valid_datasets_produce_expected_output(INPUT_DIR_CSV)
+
+
+def test_validate_valid_dataset_parq():
+    assert_valid_datasets_produce_expected_output(INPUT_DIR_PARQ)
 
 
 def test_validate_legacy_fixed_dataset(caplog):
@@ -68,7 +78,7 @@ def test_validate_legacy_fixed_dataset(caplog):
     with caplog.at_level(logging.WARNING):
         data_errors = validate_dataset(
             DATASET_NAME,
-            working_directory=WORKING_DIR_CSV,
+            working_directory=WORKING_DIR,
             keep_temporary_files=True,
             input_directory=INPUT_DIR_CSV,
         )
@@ -76,7 +86,7 @@ def test_validate_legacy_fixed_dataset(caplog):
     assert "DEPRECATED" in caplog.text
     assert "#4 column" in caplog.text
 
-    with open(f"{WORKING_DIR_CSV}/{DATASET_NAME}.json", "r", encoding="utf-8") as f:
+    with open(f"{WORKING_DIR}/{DATASET_NAME}.json", "r", encoding="utf-8") as f:
         metadata = json.load(f)
     data_revision = metadata["dataRevision"]
     # The stop dates in the data file are not used as temporal coverage
@@ -86,7 +96,7 @@ def test_validate_legacy_fixed_dataset(caplog):
     )
 
     # The deprecated stop dates are dropped from the validated data
-    table = dataset.dataset(f"{WORKING_DIR_CSV}/{DATASET_NAME}.parquet").to_table()
+    table = dataset.dataset(f"{WORKING_DIR}/{DATASET_NAME}.parquet").to_table()
     assert table.column("stop_epoch_days").null_count == table.num_rows
     assert table.column("start_epoch_days").null_count == table.num_rows
 
@@ -106,7 +116,7 @@ def test_validate_valid_dataset_delete_temporary_files():
     for valid_dataset_name in VALID_DATASET_NAMES:
         data_errors = validate_dataset(
             valid_dataset_name,
-            working_directory=WORKING_DIR_CSV,
+            working_directory=WORKING_DIR,
             input_directory=INPUT_DIR_CSV,
         )
         temp_files = get_working_directory_files()
@@ -142,7 +152,7 @@ def test_validate_valid_dataset_delete_working_files():
     for valid_dataset_name in VALID_DATASET_NAMES:
         data_errors = validate_dataset(
             valid_dataset_name,
-            working_directory=WORKING_DIR_CSV,
+            working_directory=WORKING_DIR,
             input_directory=INPUT_DIR_CSV,
         )
         actual_files = get_working_directory_files()
@@ -153,7 +163,7 @@ def test_validate_valid_dataset_delete_working_files():
 def test_dataset_does_not_exist():
     data_errors = validate_dataset(
         NO_SUCH_DATASET_NAME,
-        working_directory=WORKING_DIR_CSV,
+        working_directory=WORKING_DIR,
         input_directory=INPUT_DIR_CSV,
     )
     assert len(data_errors) == 1
@@ -161,10 +171,10 @@ def test_dataset_does_not_exist():
 
 
 def get_working_directory_files() -> list:
-    return os.listdir(WORKING_DIR_CSV)
+    return os.listdir(WORKING_DIR)
 
 
 def teardown_function():
     for file in get_working_directory_files():
         if file != ".gitkeep":
-            os.remove(f"{WORKING_DIR_CSV}/{file}")
+            os.remove(f"{WORKING_DIR}/{file}")
