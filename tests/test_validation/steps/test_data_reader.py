@@ -292,3 +292,17 @@ def test_parq_missing_cols(tmp_path):
         "Parquet file is missing required column(s): start, stop. "
         "Expected columns: unit_id, value, start, stop"
     ]
+
+
+def test_parq_uncastable(tmp_path):
+    input_table = pyarrow.table(
+        {
+            "unit_id": ["000001"],
+            "value": ["abc123"],
+            "start": ["not-a-date"],
+            "stop": ["2020-01-01"],
+        }
+    )
+    with pytest.raises(ValidationError) as e:
+        _parq_to_table(tmp_path, input_table, "STRING", "STRING", "EVENT")
+    assert e.value.errors[0].startswith("Failed to parse")
