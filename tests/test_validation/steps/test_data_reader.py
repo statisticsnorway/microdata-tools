@@ -41,6 +41,26 @@ def _csv_to_table(
     return ds.to_table()
 
 
+def _parq_to_table(
+    tmp_path,
+    input_table,
+    identifier_data_type,
+    measure_data_type,
+    temporality_type,
+):
+    input_path = tmp_path / "input.parquet"
+    pyarrow.parquet.write_table(input_table, input_path)
+    ds = data_reader.read_and_sanitize_parquet_write_sqlite_and_parquet(
+        input_path,
+        tmp_path / "output.parquet",
+        tmp_path / "output.sqlite3.db",
+        identifier_data_type,
+        measure_data_type,
+        temporality_type,
+    )
+    return ds.to_table()
+
+
 def _get_temporal_data(table: pyarrow.Table, temporality_type: str):
     os.makedirs("tmp", exist_ok=True)
     pyarrow.parquet.write_table(table, "tmp/tmp.parquet")
@@ -260,3 +280,15 @@ def test_sanitize_data_start_year():
         "start_epoch_days": [17897, 18262, 18262],
         "stop_epoch_days": [18261, 18627, 18627],
     }
+
+
+def test_parq_missing_cols(tmp_path):
+    input_table = pyarrow.table(
+        {"unit_id": ["000001"], "value": ["abc123"]},
+    )
+    with pytest.raises(ValidationError) as e:
+        _parq_to_table(tmp_path, input_table, "STRING", "STRING", "EVENT")
+    assert e.value.errors == [
+        "Parquet file is missing required column(s): start, stop. "
+        "Expected columns: unit_id, value, start, stop"
+    ]
