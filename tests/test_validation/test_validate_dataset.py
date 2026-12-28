@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import shutil
 from datetime import datetime
 
 from pyarrow import dataset
@@ -166,6 +167,33 @@ def test_validate_valid_dataset_delete_working_files():
         actual_files = get_working_directory_files()
         assert not data_errors
         assert actual_files == [".gitkeep"]
+
+
+def test_dataset_with_both_csv_and_parquet_files(tmp_path):
+    dataset_name = "SYNT_UTDANNING"
+    dataset_dir = tmp_path / dataset_name
+    dataset_dir.mkdir()
+    for source_dir, extension in [
+        (INPUT_DIR_CSV, "csv"),
+        (INPUT_DIR_PARQ, "parquet"),
+        (INPUT_DIR_CSV, "json"),
+    ]:
+        shutil.copy(
+            f"{source_dir}/{dataset_name}/{dataset_name}.{extension}",
+            dataset_dir,
+        )
+
+    data_errors = validate_dataset(
+        dataset_name,
+        working_directory=WORKING_DIR,
+        input_directory=str(tmp_path),
+    )
+
+    assert data_errors == [
+        "Working directory contains both csv and parquet files of "
+        f"{dataset_name}."
+    ]
+    assert get_working_directory_files() == [".gitkeep"]
 
 
 def test_dataset_does_not_exist():
