@@ -1,6 +1,7 @@
 import logging
 import os
 import shutil
+from datetime import date
 from pathlib import Path
 
 import pyarrow
@@ -306,3 +307,26 @@ def test_parq_uncastable(tmp_path):
     with pytest.raises(ValidationError) as e:
         _parq_to_table(tmp_path, input_table, "STRING", "STRING", "EVENT")
     assert e.value.errors[0].startswith("Failed to parse")
+
+
+def test_parq_reorders_and_ignores_extra_columns(tmp_path):
+    input_table = pyarrow.table(
+        {
+            "extra": ["x", "y"],
+            "stop": pyarrow.array(
+                [date(2020, 12, 31), date(2020, 12, 31)], pyarrow.date32()
+            ),
+            "start": pyarrow.array([None, date(2020, 1, 1)], pyarrow.date32()),
+            "value": ["abc123", "abc123"],
+            "unit_id": ["000001", "000002"],
+        }
+    )
+    table = _parq_to_table(
+        tmp_path, input_table, "STRING", "STRING", "EVENT"
+    )
+    assert table.to_pydict() == {
+        "unit_id": ["000001", "000002"],
+        "value": ["abc123", "abc123"],
+        "start_epoch_days": [None, 18262],
+        "stop_epoch_days": [18627, 18627],
+    }
