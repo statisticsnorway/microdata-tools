@@ -330,3 +330,32 @@ def test_parq_reorders_and_ignores_extra_columns(tmp_path):
         "start_epoch_days": [None, 18262],
         "stop_epoch_days": [18627, 18627],
     }
+
+
+def test_comp_FIXED(tmp_path):
+    unit_ids = ["000001", " 000002 ", "000003"]
+    values = ["abc123", " abc123 ", "def456"]
+    input_table = pyarrow.table(
+        {
+            "unit_id": unit_ids,
+            "value": values,
+            "start": pyarrow.array([None] * 3, pyarrow.date32()),
+            "stop": pyarrow.array([None] * 3, pyarrow.date32()),
+        }
+    )
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text(
+        "".join(f"{u};{v};;;\n" for u, v in zip(unit_ids, values)),
+        encoding="utf-8",
+    )
+    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "FIXED")
+    table_parq = _parq_to_table(
+        tmp_path, input_table, "STRING", "STRING", "FIXED"
+    )
+    assert table_csv.to_pydict() == {
+        "unit_id": ["000001", "000002", "000003"],
+        "value": ["abc123", "abc123", "def456"],
+        "start_epoch_days": [None, None, None],
+        "stop_epoch_days": [None, None, None],
+    }
+    assert table_csv == table_parq
