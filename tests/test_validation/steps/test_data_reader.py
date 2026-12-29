@@ -332,78 +332,73 @@ def test_parq_reorders_and_ignores_extra_columns(tmp_path):
     }
 
 
-def test_comp_FIXED(tmp_path):
-    unit_ids = ["000001", " 000002 ", "000003"]
-    values = ["abc123", " abc123 ", "def456"]
-    input_table = pyarrow.table(
-        {
-            "unit_id": unit_ids,
-            "value": values,
-            "start": pyarrow.array([None] * 3, pyarrow.date32()),
-            "stop": pyarrow.array([None] * 3, pyarrow.date32()),
-        }
-    )
-    csv_path = tmp_path / "input.csv"
-    csv_path.write_text(
-        "".join(f"{u};{v};;;\n" for u, v in zip(unit_ids, values)),
-        encoding="utf-8",
-    )
-    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "FIXED")
-    table_parq = _parq_to_table(
-        tmp_path, input_table, "STRING", "STRING", "FIXED"
-    )
-    assert table_csv.to_pydict() == {
-        "unit_id": ["000001", "000002", "000003"],
-        "value": ["abc123", "abc123", "def456"],
-        "start_epoch_days": [None, None, None],
-        "stop_epoch_days": [None, None, None],
-    }
-    assert table_csv == table_parq
+def _date_to_csv_cell(value: date | None) -> str:
+    return value.isoformat() if value else ""
 
 
-def test_comp_STATUS(tmp_path):
-    unit_ids = ["000001", " 000002 ", "000002"]
-    values = ["abc123", " abc123 ", "def456"]
-    dates = [date(2019, 1, 1), date(2020, 1, 1), date(2020, 6, 15)]
-    input_table = pyarrow.table(
-        {
-            "unit_id": unit_ids,
-            "value": values,
-            "start": pyarrow.array(dates, pyarrow.date32()),
-            "stop": pyarrow.array(dates, pyarrow.date32()),
-        }
-    )
-    csv_path = tmp_path / "input.csv"
-    csv_path.write_text(
-        "".join(
-            f"{u};{v};{d.isoformat()};{d.isoformat()};\n"
-            for u, v, d in zip(unit_ids, values, dates)
+COMPARISON_UNIT_IDS = ["000001", " 000002 ", "000003"]
+COMPARISON_VALUES = ["abc123", " abc123 ", "def456"]
+
+
+@pytest.mark.parametrize(
+    "temporality_type, starts, stops, expected_dates",
+    [
+        pytest.param(
+            "FIXED",
+            [None, None, None],
+            [None, None, None],
+            {
+                "start_epoch_days": [None, None, None],
+                "stop_epoch_days": [None, None, None],
+            },
+            id="FIXED",
         ),
-        encoding="utf-8",
-    )
-    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "STATUS")
-    table_parq = _parq_to_table(
-        tmp_path, input_table, "STRING", "STRING", "STATUS"
-    )
-    assert table_csv.to_pydict() == {
-        "unit_id": ["000001", "000002", "000002"],
-        "value": ["abc123", "abc123", "def456"],
-        "start_epoch_days": [17897, 18262, 18428],
-        "stop_epoch_days": [17897, 18262, 18428],
-        "start_year": ["2019", "2020", "2020"],
-    }
-    assert table_csv == table_parq
-
-
-def test_comp_ACCUMULATED(tmp_path):
-    unit_ids = ["000001", " 000002 ", "000002"]
-    values = ["abc123", " abc123 ", "def456"]
-    starts = [date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)]
-    stops = [date(2019, 12, 31), date(2020, 12, 31), date(2021, 12, 31)]
+        pytest.param(
+            "STATUS",
+            [date(2019, 1, 1), date(2020, 1, 1), date(2020, 6, 15)],
+            [date(2019, 1, 1), date(2020, 1, 1), date(2020, 6, 15)],
+            {
+                "start_epoch_days": [17897, 18262, 18428],
+                "stop_epoch_days": [17897, 18262, 18428],
+                "start_year": ["2019", "2020", "2020"],
+            },
+            id="STATUS",
+        ),
+        pytest.param(
+            "ACCUMULATED",
+            [date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)],
+            [date(2019, 12, 31), date(2020, 12, 31), date(2021, 12, 31)],
+            {
+                "start_epoch_days": [17897, 18262, 18628],
+                "stop_epoch_days": [18261, 18627, 18992],
+                "start_year": ["2019", "2020", "2021"],
+            },
+            id="ACCUMULATED",
+        ),
+        pytest.param(
+            "EVENT",
+            [date(2019, 1, 1), date(2020, 1, 1), date(2019, 1, 1)],
+            # An empty stop date is an ongoing event
+            [date(2019, 12, 31), date(2020, 12, 31), None],
+            {
+                "start_epoch_days": [17897, 18262, 17897],
+                "stop_epoch_days": [18261, 18627, None],
+            },
+            id="EVENT",
+        ),
+    ],
+)
+def test_comp_csv_and_parq(
+    tmp_path, temporality_type, starts, stops, expected_dates
+):
+    """
+    The csv and parquet readers must produce identical output for the
+    same data. Whitespace is trimmed, and dates become epoch days.
+    """
     input_table = pyarrow.table(
         {
-            "unit_id": unit_ids,
-            "value": values,
+            "unit_id": COMPARISON_UNIT_IDS,
+            "value": COMPARISON_VALUES,
             "start": pyarrow.array(starts, pyarrow.date32()),
             "stop": pyarrow.array(stops, pyarrow.date32()),
         }
@@ -411,56 +406,21 @@ def test_comp_ACCUMULATED(tmp_path):
     csv_path = tmp_path / "input.csv"
     csv_path.write_text(
         "".join(
-            f"{u};{v};{start.isoformat()};{stop.isoformat()};\n"
-            for u, v, start, stop in zip(unit_ids, values, starts, stops)
+            f"{unit_id};{value};{_date_to_csv_cell(start)};"
+            f"{_date_to_csv_cell(stop)};\n"
+            for unit_id, value, start, stop in zip(
+                COMPARISON_UNIT_IDS, COMPARISON_VALUES, starts, stops
+            )
         ),
         encoding="utf-8",
     )
-    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "ACCUMULATED")
+    table_csv = _csv_to_table(csv_path, "STRING", "STRING", temporality_type)
     table_parq = _parq_to_table(
-        tmp_path, input_table, "STRING", "STRING", "ACCUMULATED"
-    )
-    assert table_csv.to_pydict() == {
-        "unit_id": ["000001", "000002", "000002"],
-        "value": ["abc123", "abc123", "def456"],
-        "start_epoch_days": [17897, 18262, 18628],
-        "stop_epoch_days": [18261, 18627, 18992],
-        "start_year": ["2019", "2020", "2021"],
-    }
-    assert table_csv == table_parq
-
-
-def test_comp_EVENT(tmp_path):
-    unit_ids = ["000001", " 000002 ", "000003"]
-    values = ["abc123", " abc123 ", "def456"]
-    # An empty stop date is an ongoing event
-    starts = [date(2019, 1, 1), date(2020, 1, 1), date(2019, 1, 1)]
-    stops = [date(2019, 12, 31), date(2020, 12, 31), None]
-    input_table = pyarrow.table(
-        {
-            "unit_id": unit_ids,
-            "value": values,
-            "start": pyarrow.array(starts, pyarrow.date32()),
-            "stop": pyarrow.array(stops, pyarrow.date32()),
-        }
-    )
-    csv_path = tmp_path / "input.csv"
-    csv_path.write_text(
-        "".join(
-            f"{u};{v};{start.isoformat() if start else ''};"
-            f"{stop.isoformat() if stop else ''};\n"
-            for u, v, start, stop in zip(unit_ids, values, starts, stops)
-        ),
-        encoding="utf-8",
-    )
-    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "EVENT")
-    table_parq = _parq_to_table(
-        tmp_path, input_table, "STRING", "STRING", "EVENT"
+        tmp_path, input_table, "STRING", "STRING", temporality_type
     )
     assert table_csv.to_pydict() == {
         "unit_id": ["000001", "000002", "000003"],
         "value": ["abc123", "abc123", "def456"],
-        "start_epoch_days": [17897, 18262, 17897],
-        "stop_epoch_days": [18261, 18627, None],
+        **expected_dates,
     }
     assert table_csv == table_parq
