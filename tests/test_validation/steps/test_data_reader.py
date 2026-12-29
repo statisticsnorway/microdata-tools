@@ -359,3 +359,37 @@ def test_comp_FIXED(tmp_path):
         "stop_epoch_days": [None, None, None],
     }
     assert table_csv == table_parq
+
+
+def test_comp_STATUS(tmp_path):
+    unit_ids = ["000001", " 000002 ", "000002"]
+    values = ["abc123", " abc123 ", "def456"]
+    dates = [date(2019, 1, 1), date(2020, 1, 1), date(2020, 6, 15)]
+    input_table = pyarrow.table(
+        {
+            "unit_id": unit_ids,
+            "value": values,
+            "start": pyarrow.array(dates, pyarrow.date32()),
+            "stop": pyarrow.array(dates, pyarrow.date32()),
+        }
+    )
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text(
+        "".join(
+            f"{u};{v};{d.isoformat()};{d.isoformat()};\n"
+            for u, v, d in zip(unit_ids, values, dates)
+        ),
+        encoding="utf-8",
+    )
+    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "STATUS")
+    table_parq = _parq_to_table(
+        tmp_path, input_table, "STRING", "STRING", "STATUS"
+    )
+    assert table_csv.to_pydict() == {
+        "unit_id": ["000001", "000002", "000002"],
+        "value": ["abc123", "abc123", "def456"],
+        "start_epoch_days": [17897, 18262, 18428],
+        "stop_epoch_days": [17897, 18262, 18428],
+        "start_year": ["2019", "2020", "2020"],
+    }
+    assert table_csv == table_parq
