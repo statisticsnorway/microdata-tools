@@ -393,3 +393,74 @@ def test_comp_STATUS(tmp_path):
         "start_year": ["2019", "2020", "2020"],
     }
     assert table_csv == table_parq
+
+
+def test_comp_ACCUMULATED(tmp_path):
+    unit_ids = ["000001", " 000002 ", "000002"]
+    values = ["abc123", " abc123 ", "def456"]
+    starts = [date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)]
+    stops = [date(2019, 12, 31), date(2020, 12, 31), date(2021, 12, 31)]
+    input_table = pyarrow.table(
+        {
+            "unit_id": unit_ids,
+            "value": values,
+            "start": pyarrow.array(starts, pyarrow.date32()),
+            "stop": pyarrow.array(stops, pyarrow.date32()),
+        }
+    )
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text(
+        "".join(
+            f"{u};{v};{start.isoformat()};{stop.isoformat()};\n"
+            for u, v, start, stop in zip(unit_ids, values, starts, stops)
+        ),
+        encoding="utf-8",
+    )
+    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "ACCUMULATED")
+    table_parq = _parq_to_table(
+        tmp_path, input_table, "STRING", "STRING", "ACCUMULATED"
+    )
+    assert table_csv.to_pydict() == {
+        "unit_id": ["000001", "000002", "000002"],
+        "value": ["abc123", "abc123", "def456"],
+        "start_epoch_days": [17897, 18262, 18628],
+        "stop_epoch_days": [18261, 18627, 18992],
+        "start_year": ["2019", "2020", "2021"],
+    }
+    assert table_csv == table_parq
+
+
+def test_comp_EVENT(tmp_path):
+    unit_ids = ["000001", " 000002 ", "000003"]
+    values = ["abc123", " abc123 ", "def456"]
+    # An empty stop date is an ongoing event
+    starts = [date(2019, 1, 1), date(2020, 1, 1), date(2019, 1, 1)]
+    stops = [date(2019, 12, 31), date(2020, 12, 31), None]
+    input_table = pyarrow.table(
+        {
+            "unit_id": unit_ids,
+            "value": values,
+            "start": pyarrow.array(starts, pyarrow.date32()),
+            "stop": pyarrow.array(stops, pyarrow.date32()),
+        }
+    )
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text(
+        "".join(
+            f"{u};{v};{start.isoformat() if start else ''};"
+            f"{stop.isoformat() if stop else ''};\n"
+            for u, v, start, stop in zip(unit_ids, values, starts, stops)
+        ),
+        encoding="utf-8",
+    )
+    table_csv = _csv_to_table(csv_path, "STRING", "STRING", "EVENT")
+    table_parq = _parq_to_table(
+        tmp_path, input_table, "STRING", "STRING", "EVENT"
+    )
+    assert table_csv.to_pydict() == {
+        "unit_id": ["000001", "000002", "000003"],
+        "value": ["abc123", "abc123", "def456"],
+        "start_epoch_days": [17897, 18262, 17897],
+        "stop_epoch_days": [18261, 18627, None],
+    }
+    assert table_csv == table_parq
