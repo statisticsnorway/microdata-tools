@@ -1,6 +1,6 @@
 [project]
 name = "microdata-tools"
-version = "2.4.0"
+version = "2.4.1"
 description = "Tools for the microdata.no platform"
 authors = [{ name = "microdata-developers" }]
 license = { text = "MIT" }
@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "cryptography>=50.0.1",
     "numpy>=2.2.0",
-    "pyarrow==25.0.1",
+    "pyarrow==26.0.1",
     "pydantic>=2.13.5",
     "adbc-driver-manager==1.12.0",
     "adbc-driver-sqlite==1.12.0",
